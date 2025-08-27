@@ -29,3 +29,4 @@ export const logoutUser = async () => {
   localStorage.removeItem("authToken");
   localStorage.removeItem("refreshToken");
 };
+
