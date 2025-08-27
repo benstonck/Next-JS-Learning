@@ -10,7 +10,6 @@ export default function LoginPage() {
   const [form, setForm] = useState({ userName: "", password: "" });
   const [error, setError] = useState("");
 
-  // Auto redirect if logged in
   useEffect(() => {
     if (isAuthenticated()) {
       router.push("/home");
@@ -61,3 +60,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

@@ -1,8 +1,13 @@
 
-import { isAuthenticated } from "@/lib/auth";
-import Login from "./login/page";
-import HomePage from "./home/page";
+import { redirect } from "next/navigation";
+import { getToken } from "@/lib/auth";
 
 export default function Home() {
-  return isAuthenticated() ? <HomePage /> : <Login />;
+  const token = getToken();
+
+  if (!token) {
+    redirect("/login"); 
+  }
+
+  redirect("/home");
 }
