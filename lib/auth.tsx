@@ -5,9 +5,9 @@ export const setToken = (token: string) => {
   }
 };
 
-export const setRefreshToken = (refreshToken: string) => {
+export const setRefreshToken = (refreshToke: string) => {
   if (typeof window !== "undefined") {
-    localStorage.setItem("refreshToken", refreshToken);
+    localStorage.setItem("refreshToken", refreshToke);
   }
 };
 
