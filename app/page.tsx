@@ -1,13 +1,23 @@
 
-import { redirect } from "next/navigation";
-import { getToken } from "@/lib/auth";
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { isAuthenticated } from "@/lib/auth";
 
 export default function Home() {
-  const token = getToken();
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
 
-  if (!token) {
-    redirect("/login"); 
-  }
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      router.replace("/login"); 
+    } else {
+      router.replace("/home");  
+    }
+    setLoading(false);
+  }, []);
 
-  redirect("/home");
+  if (loading) return <div>Loading...</div>;
+  return null;
 }
