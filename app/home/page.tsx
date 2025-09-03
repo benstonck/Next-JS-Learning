@@ -5,6 +5,17 @@ import { useRouter } from "next/navigation";
 import { isAuthenticated } from "@/lib/auth";
 import { useLanguages, useCreateLanguage, useUpdateLanguage, useDeleteLanguage,} from "@/lib/hooks/useLanguage";
 import { useLogout } from "@/lib/hooks/useAuth";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+
+// Schema for validation
+const languageSchema = z.object({
+  languageName: z.string().min(2, "Language name is required"),
+  languageCode: z.string().min(2, "Language code must be at least 2 characters"),
+});
+
+type LanguageForm = z.infer<typeof languageSchema>;
 
 export default function HomePage() {
   const router = useRouter();
@@ -14,33 +25,71 @@ export default function HomePage() {
   const deleteLang = useDeleteLanguage();
   const logout = useLogout();
 
-  const [form, setForm] = useState({ languageName: "", languageCode: " "});
-  const [editForm, setEditForm] = useState({ id: 0, languageName: "", languageCode: "" });
+  // React Hook Form for Add
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<LanguageForm>({
+    resolver: zodResolver(languageSchema),
+  });
+
+  // React Hook Form for Edit
+  const {
+    register: registerEdit,
+    handleSubmit: handleEditSubmit,
+    reset: resetEdit,
+    formState: { errors: editErrors },
+  } = useForm<LanguageForm>({
+    resolver: zodResolver(languageSchema),
+  });
+
+  const [editId, setEditId] = useState<number | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated()) router.push("/login");
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
-  e.preventDefault();
-  createLang.mutate(form, {
-    onSuccess: () => setForm({ languageName: "", languageCode: "" }),
-  });
-};
+  // Add Language
+  const onSubmit = (data: LanguageForm) => {
+    createLang.mutate(data, {
+      onSuccess: () => reset(),
+    });
+  };
 
-  const handleUpdate = (e: React.FormEvent) => {
-  e.preventDefault();
-  updateLang.mutate(
-    { languageId: editForm.languageId, payload: { languageName: editForm.languageName, languageCode: editForm.languageCode } },
-    { onSuccess: () => setIsEditModalOpen(false) }
-  );
-};
+  // Update Language
+  const onUpdate = (data: LanguageForm) => {
+    if (!editId) return;
+    updateLang.mutate(
+      { languageId: editId, payload: data },
+      {
+        onSuccess: () => {
+          setIsEditModalOpen(false);
+          resetEdit();
+        },
+      }
+    );
+  };
+
+  // Delete
   const handleDelete = (id: number) => {
     if (confirm("Are you sure you want to permanently delete this language?")) {
       deleteLang.mutate(id);
     }
   };
+
+  // Open Edit modal with pre-filled values
+  const handleEditOpen = (lang: any) => {
+    setEditId(lang.languageId);
+    resetEdit({
+      languageName: lang.languageName,
+      languageCode: lang.languageCode,
+    });
+    setIsEditModalOpen(true);
+  };
+
 
   const handleLogout = () => {
     logout.mutate(undefined, { onSuccess: () => router.push("/login") });
@@ -59,18 +108,32 @@ export default function HomePage() {
         </div>
 
         {/* Add Form */}
-        <form onSubmit={handleSubmit} className="mb-6 flex gap-4">
-          <input type="text" name="languageName" placeholder="Language Name"
-            value={form.languageName} onChange={(e) => setForm({ ...form, languageName: e.target.value })}
-            className="border px-3 py-2 rounded-md" required />
-          <input type="text" name="languageCode" placeholder="Language Code"
-            value={form.languageCode} onChange={(e) => setForm({ ...form, languageCode: e.target.value })}
-            className="border px-3 py-2 rounded-md" required />
-          <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-md">
+         <form onSubmit={handleSubmit(onSubmit)} className="mb-6 flex gap-4">
+          <div>
+            <input type="text" placeholder="Language Name"
+              {...register("languageName")}
+              className="border px-3 py-2 rounded-md"/>
+            {errors.languageName && (
+              <p className="text-red-500 text-sm">
+                {errors.languageName.message}
+              </p>
+            )}
+          </div>
+          <div>
+            <input type="text" placeholder="Language Code"
+              {...register("languageCode")}
+              className="border px-3 py-2 rounded-md"/>
+            {errors.languageCode && (
+              <p className="text-red-500 text-sm">
+                {errors.languageCode.message}
+              </p>
+            )}
+          </div>
+          <button type="submit"
+            className="bg-blue-600 text-white px-4 py-2 rounded-md">
             {createLang.isPending ? "Adding..." : "Add"}
           </button>
         </form>
-
         {/* Languages Table */}
         <div className="overflow-hidden rounded-2xl shadow-lg bg-white">
           {isLoading ? (
@@ -100,8 +163,8 @@ export default function HomePage() {
                         {lang.status}
                       </span>
                     </td>
-                    <td className="p-4">
-                      <button onClick={() => { setEditForm(lang); setIsEditModalOpen(true); }}
+                     <td className="p-4">
+                      <button onClick={() => handleEditOpen(lang)}
                         className="px-3 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600">Edit</button>
                       <button onClick={() => handleDelete(lang.languageId)}
                         className="ml-2 px-3 py-1 text-xs bg-red-500 text-white rounded hover:bg-red-600">Delete</button>
@@ -119,19 +182,20 @@ export default function HomePage() {
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50">
           <div className="bg-white p-6 rounded-lg shadow-lg w-96">
             <h2 className="text-xl font-bold mb-4">Edit Language</h2>
-            <form onSubmit={handleUpdate} className="flex flex-col gap-3">
-              <input type="text" name="languageName" value={editForm.languageName}
-                onChange={(e) => setEditForm({ ...editForm, languageName: e.target.value })}
-                className="border px-3 py-2 rounded-md" required/>
-              <input type="text" name="languageCode" value={editForm.languageCode}
-                onChange={(e) => setEditForm({ ...editForm, languageCode: e.target.value })}
-                className="border px-3 py-2 rounded-md" required/>
+             <form onSubmit={handleEditSubmit(onUpdate)} className="flex flex-col gap-3">
+              <input type="text" placeholder="Language Name"
+                {...registerEdit("languageName")}
+                className="border px-3 py-2 rounded-md"/>
+              {editErrors.languageName && (
+                <p className="text-red-500 text-sm">{editErrors.languageName.message}</p>
+              )}
+              <input type="text" placeholder="Language Code" {...registerEdit("languageCode")} className="border px-3 py-2 rounded-md"/>
+              {editErrors.languageCode && (
+                <p className="text-red-500 text-sm"> {editErrors.languageCode.message} </p>
+              )}
               <div className="flex justify-end gap-3 mt-4">
-                <button type="button" onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2 bg-gray-300 rounded-md">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded-md">
-                  {updateLang.isPending ? "Updating..." : "Update"}
-                </button>
+                <button type="button" onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 bg-gray-300 rounded-md">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded-md">{updateLang.isPending ? "Updating..." : "Update"}</button>
               </div>
             </form>
           </div>
