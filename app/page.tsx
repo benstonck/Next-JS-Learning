@@ -1,8 +1,23 @@
 
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { isAuthenticated } from "@/lib/auth";
-import Login from "./login/page";
-import HomePage from "./home/page";
 
 export default function Home() {
-  return isAuthenticated() ? <HomePage /> : <Login />;
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      router.replace("/login"); 
+    } else {
+      router.replace("/home");  
+    }
+    setLoading(false);
+  }, []);
+
+  if (loading) return <div>Loading...</div>;
+  return null;
 }
